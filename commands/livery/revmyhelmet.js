@@ -3,8 +3,30 @@ const path = require('path');
 const { SlashCommandBuilder } = require('discord.js');
 const { PythonShell } = require('python-shell');
 const { fileTypeFromFile } = require('file-type');
-const {sanitizeHexColor} = require("./get_folders"); // Updated import
 
+const visorChoices = fs.readdirSync(path.join(__dirname, 'helmet', 'visors'))
+    .filter(file => file.toLowerCase().endsWith('.png'))
+    .map(file => ({
+        name: path.basename(file, path.extname(file)),
+        value: file
+    }))
+    .slice(0, 25);
+const visorStripChoices = fs.readdirSync(path.join(__dirname, 'helmet', 'strips'))
+    .filter(file => file.toLowerCase().endsWith('.png'))
+    .map(file => ({
+        name: path.basename(file, path.extname(file)),
+        value: file
+    }))
+    .slice(0, 25);
+const sponsorChoices = [
+    { name: 'None', value: 'None' },
+    ...fs.readdirSync(path.join(__dirname, 'helmet', 'sponsors'))
+        .filter(file => file.toLowerCase().endsWith('.png'))
+        .map(file => ({
+            name: path.basename(file, path.extname(file)),
+            value: file
+        }))
+].slice(0, 25);
 
 const fetch = (...args) => import('node-fetch').then(({default: fetch}) => fetch(...args));
 const IMAGE_SIZE_LIMITS = {
@@ -105,48 +127,25 @@ module.exports = {
     )
     .addStringOption(option =>
         option.setName('visorcolour')
-            .setDescription('Hexadecimal value')
-            .setRequired(true))
+            .setDescription('Visor image')
+            .setRequired(true)
+            .addChoices(...visorChoices))
     .addStringOption(option =>
         option.setName('sponsor')
-            .setDescription('Sunstrip for helmet')
+            .setDescription('Sponsor for helmet')
             .setRequired(true)
-            .addChoices({ name: 'None', value: 'None' },{ name: 'DMZ Oils', value: 'dmz.png' },
-                { name: 'GILF Oils', value: 'gilf.png' },
-                { name: 'Mongkok', value: 'mongkok.png' },
-                { name: 'Revsport Icon', value: 'revsport.png' },
-                { name: 'REV Heavy Industries', value: 'rhi.png' },
-                { name: 'revsport.racing/shop', value: 'shop.png' },
-                { name: 'Smang Racing', value: 'smang.png' },
-                { name: 'SOMAD', value: 'somad.png' },
-                { name: 'Throbbing Energy', value: 'throb.png' }
-            ))
+            .addChoices(...sponsorChoices))
     .addStringOption(option =>
         option.setName('visorstrip')
             .setDescription('Sunstrip for helmet')
             .setRequired(true)
-            .addChoices({ name: 'Dark Background / White text', value: 'darkwhitetext.png' },
-                { name: 'Dazzle Classic', value: 'dazzleclassic.png' },
-                { name: 'Dazzle dark', value: 'dazzledark.png' },
-                { name: 'Dazzle light', value: 'dazzlelight.png' },
-                { name: 'Hexagon pattern', value: 'hexpattern.png' },
-                { name: 'Learn chinese', value: 'learnchinese.png' },
-                { name: 'White Background / Black text', value: 'whiteblacktext.png' },
-                { name: 'Visit Pen Island', value: 'penisland.png' },
-                { name: 'Throbbing Energy', value: 'throb.png' },
-                { name: 'Revvving my wife tonite', value: 'wife.png' }
-            )),
+            .addChoices(...visorStripChoices)),
 
 
     async execute(interaction) {
         await interaction.deferReply();
         const design = interaction.options.getAttachment('design');
-        let  colourv;
-        try {
-            colourv = sanitizeHexColor(interaction.options.getString('visorcolour'));
-        } catch(error) {
-            return await interaction.editReply("Please enter six digit hexadecimal values, eg #FFAABB or #112233");
-        }
+        const visorImage = interaction.options.getString('visorcolour');
         if (!design.contentType?.startsWith('image/')) {
             return interaction.editReply('Please upload a valid image file.');
         }
@@ -172,7 +171,7 @@ module.exports = {
                 0,
                 0,
                 0,
-                colourv,
+                visorImage,
                 interaction.options.getString('visorstrip'),
                 interaction.user.id,
                 "1",

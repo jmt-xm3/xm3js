@@ -3,7 +3,6 @@ import os
 import shutil
 from overlay import overlay_images
 from replace_rgb import replace_color_channels as replace_rgb
-from changeColour import change_colour
 from PIL import Image
 
 def hexToTuple(hexStr):
@@ -18,11 +17,11 @@ design = str(sys.argv[1])
 c1 = str(sys.argv[2])
 c2 = str(sys.argv[3])
 c3 = str(sys.argv[4])
-cv = str(sys.argv[5])
 visor = str(sys.argv[6])
 uid = str(sys.argv[7])
 custom = str(sys.argv[8])
 sponsor = str(sys.argv[9])
+visor_image = str(sys.argv[5])
 
 
 helmet_path = os.path.join('./commands/livery/temp', (uid + '.png'))
@@ -31,13 +30,11 @@ if custom == '0':
     colour1 = hexToTuple(c1)
     colour2 = hexToTuple(c2)
     colour3 = hexToTuple(c3)
-colour_visor = hexToTuple(cv)
 
 
-if visor == "None":
-    strip_path = './commands/livery/helmet/strip/darkwhitetext.png'
-else:
-    strip_path = os.path.join('./commands/livery/helmet/strips/',visor)
+strip_path = os.path.join('./commands/livery/helmet/strips', os.path.basename(visor))
+if not os.path.isfile(strip_path):
+    raise ValueError('Invalid sunstrip selection.')
 
 sponsors_on_helmet = True
 sponsor_path = ""
@@ -49,16 +46,19 @@ else:
 
 
 if custom == '1':
-    user_image = Image.open(design)
-    user_image.resize((1024,1024))
-    user_image.save(helmet_path)
+    with Image.open(design) as user_image:
+        user_image.resize((1024, 1024)).save(helmet_path)
 else:
     design_path = os.path.join('./commands/livery/helmet/designs', design + '.png')
     replace_rgb(design_path, helmet_path, colour1, colour2, colour3)
 overlay_images(helmet_path, './commands/livery/helmet/decals.png', helmet_path)
-shutil.copyfile('./commands/livery/helmet/visor.png', visor_path)
-modified_visor = change_colour(visor_path, (0, 0, 255), replacement_color=colour_visor)
-modified_visor.save(visor_path)
+visor_filename = os.path.basename(visor_image)
+if not visor_filename.lower().endswith('.png'):
+    visor_filename += '.png'
+visor_image_path = os.path.join('./commands/livery/helmet/visors', visor_filename)
+if not os.path.isfile(visor_image_path):
+    raise ValueError('Invalid visor selection.')
+shutil.copyfile(visor_image_path, visor_path)
 
 if sponsors_on_helmet:
     overlay_images(helmet_path, sponsor_path, helmet_path)

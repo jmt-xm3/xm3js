@@ -2,7 +2,32 @@ const { SlashCommandBuilder } = require('discord.js');
 const { PythonShell } = require('python-shell');
 const gf = require('./get_folders.js');
 const fs = require('fs');
+const path = require('path');
 const {sanitizeHexColor} = require("./get_folders"); // For handling file operations
+
+const visorChoices = fs.readdirSync(path.join(__dirname, 'helmet', 'visors'))
+    .filter(file => file.toLowerCase().endsWith('.png'))
+    .map(file => ({
+        name: path.basename(file, path.extname(file)),
+        value: file
+    }))
+    .slice(0, 25);
+const visorStripChoices = fs.readdirSync(path.join(__dirname, 'helmet', 'strips'))
+    .filter(file => file.toLowerCase().endsWith('.png'))
+    .map(file => ({
+        name: path.basename(file, path.extname(file)),
+        value: file
+    }))
+    .slice(0, 25);
+const sponsorChoices = [
+    { name: 'None', value: 'None' },
+    ...fs.readdirSync(path.join(__dirname, 'helmet', 'sponsors'))
+        .filter(file => file.toLowerCase().endsWith('.png'))
+        .map(file => ({
+            name: path.basename(file, path.extname(file)),
+            value: file
+        }))
+].slice(0, 25);
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -27,37 +52,19 @@ module.exports = {
                 .setRequired(true))
         .addStringOption(option =>
             option.setName('visorcolour')
-                .setDescription('Hexadecimal value')
-                .setRequired(true))
+                .setDescription('Visor for helmet')
+                .setRequired(true)
+                .addChoices(...visorChoices))
         .addStringOption(option =>
             option.setName('sponsor')
-                .setDescription('Sunstrip for helmet')
+                .setDescription('Sponsor for helmet')
                 .setRequired(true)
-                .addChoices({ name: 'None', value: 'None' },{ name: 'DMZ Oils', value: 'dmz.png' },
-                    { name: 'GILF Oils', value: 'gilf.png' },
-                    { name: 'Mongkok', value: 'mongkok.png' },
-                    { name: 'Revsport Icon', value: 'revsport.png' },
-                    { name: 'REV Heavy Industries', value: 'rhi.png' },
-                    { name: 'revsport.racing/shop', value: 'shop.png' },
-                    { name: 'Smang Racing', value: 'smang.png' },
-                    { name: 'SOMAD', value: 'somad.png' },
-                    { name: 'Throbbing Energy', value: 'throb.png' }
-                ))
+                .addChoices(...sponsorChoices))
         .addStringOption(option =>
             option.setName('visorstrip')
                 .setDescription('Sunstrip for helmet')
                 .setRequired(true)
-                .addChoices({ name: 'Dark Background / White text', value: 'darkwhitetext.png' },
-                    { name: 'Dazzle Classic', value: 'dazzleclassic.png' },
-                    { name: 'Dazzle dark', value: 'dazzledark.png' },
-                    { name: 'Dazzle light', value: 'dazzlelight.png' },
-                    { name: 'Hexagon pattern', value: 'hexpattern.png' },
-                    { name: 'Learn chinese', value: 'learnchinese.png' },
-                    { name: 'White Background / Black text', value: 'whiteblacktext.png' },
-                    { name: 'Visit Pen Island', value: 'penisland.png' },
-                    { name: 'Throbbing Energy', value: 'throb.png' },
-                    { name: 'Revvving my wife tonite', value: 'wife.png' }
-                )),
+                .addChoices(...visorStripChoices)),
 
 
 
@@ -102,7 +109,7 @@ module.exports = {
         try {
             colour1 = sanitizeHexColor(interaction.options.getString('colour1'));
             colour2 = sanitizeHexColor(interaction.options.getString('colour2'));
-            colourv = sanitizeHexColor(interaction.options.getString('visorcolour'));
+            colourv = interaction.options.getString('visorcolour');
             colour3 = sanitizeHexColor(interaction.options.getString('colour3'));
         } catch(error) {
             return await interaction.editReply("Please enter six digit hexadecimal values, eg #FFAABB or #112233");
