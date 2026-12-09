@@ -2,31 +2,8 @@ const fs = require('fs');
 const path = require('path');
 const { SlashCommandBuilder } = require('discord.js');
 const { PythonShell } = require('python-shell');
+const gf = require('./get_folders.js');
 const { fileTypeFromFile } = require('file-type');
-
-const visorChoices = fs.readdirSync(path.join(__dirname, 'helmet', 'visors'))
-    .filter(file => file.toLowerCase().endsWith('.png'))
-    .map(file => ({
-        name: path.basename(file, path.extname(file)),
-        value: file
-    }))
-    .slice(0, 25);
-const visorStripChoices = fs.readdirSync(path.join(__dirname, 'helmet', 'strips'))
-    .filter(file => file.toLowerCase().endsWith('.png'))
-    .map(file => ({
-        name: path.basename(file, path.extname(file)),
-        value: file
-    }))
-    .slice(0, 25);
-const sponsorChoices = [
-    { name: 'None', value: 'None' },
-    ...fs.readdirSync(path.join(__dirname, 'helmet', 'sponsors'))
-        .filter(file => file.toLowerCase().endsWith('.png'))
-        .map(file => ({
-            name: path.basename(file, path.extname(file)),
-            value: file
-        }))
-].slice(0, 25);
 
 const fetch = (...args) => import('node-fetch').then(({default: fetch}) => fetch(...args));
 const IMAGE_SIZE_LIMITS = {
@@ -129,18 +106,50 @@ module.exports = {
         option.setName('visorcolour')
             .setDescription('Visor image')
             .setRequired(true)
-            .addChoices(...visorChoices))
+            .setAutocomplete(true))
     .addStringOption(option =>
         option.setName('sponsor')
             .setDescription('Sponsor for helmet')
             .setRequired(true)
-            .addChoices(...sponsorChoices))
+            .setAutocomplete(true))
     .addStringOption(option =>
         option.setName('visorstrip')
             .setDescription('Sunstrip for helmet')
             .setRequired(true)
-            .addChoices(...visorStripChoices)),
+            .setAutocomplete(true)),
 
+    async autocomplete(interaction) {
+        const focusedOption = interaction.options.getFocused(true);
+        const focusedValue = focusedOption.value.toLowerCase();
+        const directories = {
+            visorcolour: 'visors',
+            sponsor: 'sponsors',
+            visorstrip: 'strips'
+        };
+
+        try {
+            const directory = directories[focusedOption.name];
+            if (!directory) {
+                return await interaction.respond([]);
+            }
+
+            const choices = await gf.getPngChoices(
+                path.join(__dirname, 'helmet', directory)
+            );
+            if (focusedOption.name === 'sponsor') {
+                choices.unshift({ name: 'None', value: 'None' });
+            }
+
+            await interaction.respond(
+                choices
+                    .filter(choice => choice.name.toLowerCase().includes(focusedValue))
+                    .slice(0, 25)
+            );
+        } catch (error) {
+            console.error(`Error fetching ${focusedOption.name} options:`, error);
+            await interaction.respond([]);
+        }
+    },
 
     async execute(interaction) {
         await interaction.deferReply();

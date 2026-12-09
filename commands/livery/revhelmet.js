@@ -5,30 +5,6 @@ const fs = require('fs');
 const path = require('path');
 const {sanitizeHexColor} = require("./get_folders"); // For handling file operations
 
-const visorChoices = fs.readdirSync(path.join(__dirname, 'helmet', 'visors'))
-    .filter(file => file.toLowerCase().endsWith('.png'))
-    .map(file => ({
-        name: path.basename(file, path.extname(file)),
-        value: file
-    }))
-    .slice(0, 25);
-const visorStripChoices = fs.readdirSync(path.join(__dirname, 'helmet', 'strips'))
-    .filter(file => file.toLowerCase().endsWith('.png'))
-    .map(file => ({
-        name: path.basename(file, path.extname(file)),
-        value: file
-    }))
-    .slice(0, 25);
-const sponsorChoices = [
-    { name: 'None', value: 'None' },
-    ...fs.readdirSync(path.join(__dirname, 'helmet', 'sponsors'))
-        .filter(file => file.toLowerCase().endsWith('.png'))
-        .map(file => ({
-            name: path.basename(file, path.extname(file)),
-            value: file
-        }))
-].slice(0, 25);
-
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('revhelmet')
@@ -54,38 +30,51 @@ module.exports = {
             option.setName('visorcolour')
                 .setDescription('Visor for helmet')
                 .setRequired(true)
-                .addChoices(...visorChoices))
+                .setAutocomplete(true))
         .addStringOption(option =>
             option.setName('sponsor')
                 .setDescription('Sponsor for helmet')
                 .setRequired(true)
-                .addChoices(...sponsorChoices))
+                .setAutocomplete(true))
         .addStringOption(option =>
             option.setName('visorstrip')
                 .setDescription('Sunstrip for helmet')
                 .setRequired(true)
-                .addChoices(...visorStripChoices)),
+                .setAutocomplete(true)),
 
 
 
     async autocomplete(interaction) {
-        const focusedValue = interaction.options.getFocused();
-        try {
-            const helmet_designs = await gf.getFiles('./commands/livery/helmet/designs'); // Await the Promise
+        const focusedOption = interaction.options.getFocused(true);
+        const focusedValue = focusedOption.value.toLowerCase();
+        const directories = {
+            visorcolour: 'visors',
+            sponsor: 'sponsors',
+            visorstrip: 'strips'
+        };
 
-            if (!helmet_designs || helmet_designs.length === 0) {
-                return await interaction.respond([]); // Return an empty array if no folders are found
+        try {
+            let choices;
+            if (directories[focusedOption.name]) {
+                choices = await gf.getPngChoices(path.join(__dirname, 'helmet', directories[focusedOption.name]));
+                if (focusedOption.name === 'sponsor') {
+                    choices.unshift({ name: 'None', value: 'None' });
+                }
+            } else if (focusedOption.name === 'design') {
+                const designs = await gf.getFiles(path.join(__dirname, 'helmet', 'designs'));
+                choices = designs.map(choice => ({ name: choice, value: choice }));
+            } else {
+                return await interaction.respond([]);
             }
 
-            const choices = helmet_designs.sort();
             const filtered = choices
-                .filter(choice => choice.toLowerCase().includes(focusedValue.toLowerCase()))
+                .filter(choice => choice.name.toLowerCase().includes(focusedValue))
                 .slice(0, 25);
 
-            await interaction.respond(filtered.map(choice => ({ name: choice, value: choice })));
+            await interaction.respond(filtered);
         } catch (error) {
-            console.error("Error fetching helmet designs:", error);
-            await interaction.respond([]); // Return empty if an error occurs
+            console.error(`Error fetching ${focusedOption.name} options:`, error);
+            await interaction.respond([]);
         }
     },
 
@@ -96,7 +85,7 @@ module.exports = {
         // Get the options from the interaction
         const uid = interaction.user.id;
         const design = interaction.options.getString('design');
-        const valid_designs = await gf.getFiles('./commands/livery/helmet/designs');
+        const valid_designs = await gf.getFiles(path.join(__dirname, 'helmet', 'designs'));
         const visor_strip = interaction.options.getString('visorstrip');
         const sponsor = interaction.options.getString('sponsor');
 
@@ -134,9 +123,10 @@ module.exports = {
 
             // Extract just the filename
             const fileName = normalizedPath.substring(normalizedPath.lastIndexOf('/') + 1);
-            const visorFileName = fileName + "visor";
-            const filePath = `./commands/livery/temp/${fileName}`;
-            const visorFilePath = `./commands/livery/temp/${visorFileName}`;
+            const parsedFileName = path.parse(fileName);
+            const visorFileName = `${parsedFileName.name}visor${parsedFileName.ext}`;
+            const filePath = path.join(__dirname, 'temp', fileName);
+            const visorFilePath = path.join(__dirname, 'temp', visorFileName);
             // Check if the file exists
             if (!fs.existsSync(filePath)) {
                 console.log('Livery file could not be found at',filePath)
@@ -152,12 +142,12 @@ module.exports = {
 
             fs.unlink(filePath, function (err) {
                 if (err) {
-                    console.log("Failed to delete file")
+                    console.error(`Failed to delete ${filePath}:`, err);
                 }
             })
             fs.unlink(visorFilePath, function (err) {
                     if (err) {
-                        console.log("Failed to delete file")
+                        console.error(`Failed to delete ${visorFilePath}:`, err);
                     }
             });
         });

@@ -21,6 +21,17 @@ async function getFiles(directory) {
     }
 }
 
+async function getPngChoices(directory) {
+    const items = await fs.readdir(directory, { withFileTypes: true });
+    return items
+        .filter(item => item.isFile() && path.extname(item.name).toLowerCase() === '.png')
+        .map(item => ({
+            name: path.basename(item.name, path.extname(item.name)),
+            value: item.name
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+}
+
 function sanitizeHexColor(input) {
     let hex = input.startsWith('#') ? input.slice(1) : input;
     hex = hex.toLowerCase();
@@ -34,4 +45,4 @@ function sanitizeHexColor(input) {
     return hex;
 }
 
-module.exports = { getFolders,getFiles, sanitizeHexColor };
+module.exports = { getFolders, getFiles, getPngChoices, sanitizeHexColor };
