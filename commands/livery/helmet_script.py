@@ -14,6 +14,7 @@ def hexToTuple(hexStr):
 
 
 design = str(sys.argv[1])
+is_custom_design = design.lower().startswith('custom ')
 c1 = str(sys.argv[2])
 c2 = str(sys.argv[3])
 c3 = str(sys.argv[4])
@@ -26,7 +27,7 @@ visor_image = str(sys.argv[5])
 
 helmet_path = os.path.join('./commands/livery/temp', (uid + '.png'))
 visor_path = os.path.join('./commands/livery/temp', (uid + 'visor.png'))
-if custom == '0':
+if custom == '0' and not is_custom_design:
     colour1 = hexToTuple(c1)
     colour2 = hexToTuple(c2)
     colour3 = hexToTuple(c3)
@@ -48,10 +49,15 @@ else:
 if custom == '1':
     with Image.open(design) as user_image:
         user_image.resize((1024, 1024)).save(helmet_path)
+elif is_custom_design:
+    design_path = os.path.join('./commands/livery/helmet/designs', design + '.png')
+    with Image.open(design_path) as user_image:
+        user_image.resize((1024, 1024)).save(helmet_path)
 else:
     design_path = os.path.join('./commands/livery/helmet/designs', design + '.png')
     replace_rgb(design_path, helmet_path, colour1, colour2, colour3)
-overlay_images(helmet_path, './commands/livery/helmet/decals.png', helmet_path)
+if not is_custom_design:
+    overlay_images(helmet_path, './commands/livery/helmet/decals.png', helmet_path)
 visor_filename = os.path.basename(visor_image)
 if not visor_filename.lower().endswith('.png'):
     visor_filename += '.png'

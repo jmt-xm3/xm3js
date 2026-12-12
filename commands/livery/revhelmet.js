@@ -62,7 +62,13 @@ module.exports = {
                 }
             } else if (focusedOption.name === 'design') {
                 const designs = await gf.getFiles(path.join(__dirname, 'helmet', 'designs'));
-                choices = designs.map(choice => ({ name: choice, value: choice }));
+                choices = designs
+                    .map(choice => ({ name: choice, value: choice }))
+                    .sort((a, b) => {
+                        const aIsCustom = a.name.toLowerCase().startsWith('custom ');
+                        const bIsCustom = b.name.toLowerCase().startsWith('custom ');
+                        return Number(bIsCustom) - Number(aIsCustom) || a.name.localeCompare(b.name);
+                    });
             } else {
                 return await interaction.respond([]);
             }
